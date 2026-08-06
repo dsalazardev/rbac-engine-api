@@ -35,9 +35,11 @@ public class RbacInterceptor implements HandlerInterceptor {
 
     public RbacInterceptor(UserRepository userRepository, AccessRepository accessRepository,
                            PermissionCache permissionCache) {
+
         this.userRepository = userRepository;
         this.accessRepository = accessRepository;
         this.permissionCache = permissionCache;
+
     }
 
     @Override

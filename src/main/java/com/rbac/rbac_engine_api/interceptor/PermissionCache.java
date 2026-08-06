@@ -18,9 +18,6 @@ public class PermissionCache {
 
     private final ConcurrentHashMap<Long, CacheEntry> cache = new ConcurrentHashMap<>();
 
-    /**
-     * Devuelve las claves "METHOD:URL" del usuario, o null si no está cacheado o expiró.
-     */
     public Set<String> get(Long userId) {
         CacheEntry entry = cache.get(userId);
         if (entry == null) {
