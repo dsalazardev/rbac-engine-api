@@ -1,11 +1,17 @@
 package com.rbac.rbac_engine_api.service;
 
+import com.rbac.rbac_engine_api.dto.rol.RolRequestDto;
+import com.rbac.rbac_engine_api.dto.rol.RolResponseDto;
+import com.rbac.rbac_engine_api.exception.BusinessRuleException;
+import com.rbac.rbac_engine_api.exception.DuplicateResourceException;
+import com.rbac.rbac_engine_api.exception.ResourceNotFoundException;
 import com.rbac.rbac_engine_api.model.Rol;
 import com.rbac.rbac_engine_api.repository.RolRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.stream.Collectors;
 
 @Service
 public class RolService {
@@ -17,55 +23,70 @@ public class RolService {
     }
 
     @Transactional(readOnly = true)
-    public List<Rol> findAll() {
-        return rolRepository.findAll();
+    public List<RolResponseDto> findAll() {
+        return rolRepository.findAll()
+                .stream()
+                .map(RolResponseDto::fromEntity)
+                .collect(Collectors.toList());
     }
 
     @Transactional(readOnly = true)
-    public Rol findById(Long idRol) {
-        return rolRepository.findById(idRol)
-                .orElseThrow(() -> new RuntimeException("Rol no encontrado con el ID: " + idRol));
+    public RolResponseDto findById(Long idRol) {
+        return RolResponseDto.fromEntity(findEntityById(idRol));
     }
 
     @Transactional(readOnly = true)
-    public Rol findByName(String name) {
-        return rolRepository.findByName(name)
-                .orElseThrow(() -> new RuntimeException("Rol no encontrado con el nombre: " + name));
+    public RolResponseDto findByName(String name) {
+        Rol rol = rolRepository.findByName(name)
+                .orElseThrow(() -> new ResourceNotFoundException("Rol no encontrado con el nombre: " + name));
+        return RolResponseDto.fromEntity(rol);
     }
 
     @Transactional
-    public Rol createRol(Rol rol) {
-        if (rolRepository.existsByName(rol.getName())) {
-            throw new RuntimeException("Ya existe un rol registrado con el nombre: " + rol.getName());
+    public RolResponseDto createRol(RolRequestDto requestDto) {
+        String normalizedName = requestDto.getName().trim().toUpperCase();
+
+        if (rolRepository.existsByName(normalizedName)) {
+            throw new DuplicateResourceException("Ya existe un rol registrado con el nombre: " + normalizedName);
         }
 
-        return rolRepository.save(rol);
+        Rol rol = requestDto.toEntity();
+        Rol savedRol = rolRepository.save(rol);
+        return RolResponseDto.fromEntity(savedRol);
     }
 
     @Transactional
-    public Rol updateRol(Long idRol, Rol rolDetails) {
-        Rol existingRol = findById(idRol);
+    public RolResponseDto updateRol(Long idRol, RolRequestDto requestDto) {
+        Rol existingRol = findEntityById(idRol);
 
-        if (!existingRol.getName().equalsIgnoreCase(rolDetails.getName()) &&
-                rolRepository.existsByName(rolDetails.getName())) {
-            throw new RuntimeException("El nombre de rol '" + rolDetails.getName() + "' ya está ocupado.");
+        String normalizedName = requestDto.getName().trim().toUpperCase();
+
+        if (!existingRol.getName().equalsIgnoreCase(normalizedName) &&
+                rolRepository.existsByName(normalizedName)) {
+            throw new DuplicateResourceException("El nombre de rol '" + normalizedName + "' ya está ocupado.");
         }
 
-        existingRol.setName(rolDetails.getName());
-        existingRol.setDescription(rolDetails.getDescription());
+        existingRol.setName(normalizedName);
+        existingRol.setDescription(requestDto.getDescription());
 
-        return rolRepository.save(existingRol);
+        Rol updatedRol = rolRepository.save(existingRol);
+        return RolResponseDto.fromEntity(updatedRol);
     }
 
     @Transactional
     public void deleteRol(Long idRol) {
-        Rol rol = findById(idRol);
+        Rol rol = findEntityById(idRol);
 
         if (rol.getUsers() != null && !rol.getUsers().isEmpty()) {
-            throw new RuntimeException("No se puede eliminar el rol '" + rol.getName() +
+            throw new BusinessRuleException("No se puede eliminar el rol '" + rol.getName() +
                     "' porque tiene " + rol.getUsers().size() + " usuario(s) asignado(s).");
         }
 
         rolRepository.deleteById(idRol);
+    }
+
+    private Rol findEntityById(Long idRol) {
+        return rolRepository.findById(idRol)
+                .orElseThrow(() -> new ResourceNotFoundException("Rol no encontrado con el ID: " + idRol));
     }
 }

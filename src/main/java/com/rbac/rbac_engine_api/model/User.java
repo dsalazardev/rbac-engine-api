@@ -2,10 +2,14 @@ package com.rbac.rbac_engine_api.model;
 
 import jakarta.persistence.*;
 import lombok.Data;
+import lombok.EqualsAndHashCode;
+import lombok.ToString;
 
 @Data
 @Entity
 @Table(name = "users")
+@ToString(exclude = "rol")
+@EqualsAndHashCode(exclude = "rol")
 public class User {
 
     @Id

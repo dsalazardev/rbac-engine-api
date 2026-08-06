@@ -2,12 +2,17 @@ package com.rbac.rbac_engine_api.model;
 
 import jakarta.persistence.*;
 import lombok.Data;
+import lombok.EqualsAndHashCode;
+import lombok.ToString;
 
+import java.util.ArrayList;
 import java.util.List;
 
 @Data
 @Entity
 @Table(name = "roles")
+@ToString(exclude = {"users", "access"})
+@EqualsAndHashCode(exclude = {"users", "access"})
 public class Rol {
 
     @Id
@@ -22,11 +27,11 @@ public class Rol {
 
     // Relación de 1 Rol a Muchos Usuarios (un rol puede pertenecer a varios usuarios)
     @OneToMany(mappedBy = "rol")
-    private List<User> users;
+    private List<User> users = new ArrayList<>();
 
     // Relación de 1 Rol a Muchos Registros de Acceso (un rol posee múltiples accesos)
     @OneToMany(mappedBy = "rol", cascade = CascadeType.ALL)
-    private List<Access> access;
+    private List<Access> access = new ArrayList<>();
 
     public Rol () {
     }

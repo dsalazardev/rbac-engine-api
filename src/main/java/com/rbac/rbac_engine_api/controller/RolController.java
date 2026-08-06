@@ -1,7 +1,9 @@
 package com.rbac.rbac_engine_api.controller;
 
-import com.rbac.rbac_engine_api.model.Rol;
+import com.rbac.rbac_engine_api.dto.rol.RolRequestDto;
+import com.rbac.rbac_engine_api.dto.rol.RolResponseDto;
 import com.rbac.rbac_engine_api.service.RolService;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -19,32 +21,31 @@ public class RolController {
     }
 
     @GetMapping
-    public ResponseEntity<List<Rol>> getAllRoles() {
-        List<Rol> roles = rolService.findAll();
-        return ResponseEntity.ok(roles); // Retorna 200 OK con la lista en JSON
+    public ResponseEntity<List<RolResponseDto>> getAllRoles() {
+        return ResponseEntity.ok(rolService.findAll());
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<Rol> getRolById(@PathVariable("id") Long idRol) {
-        Rol rol = rolService.findById(idRol);
-        return ResponseEntity.ok(rol); // Retorna 200 OK con el objeto JSON
+    public ResponseEntity<RolResponseDto> getRolById(@PathVariable("id") Long idRol) {
+        return ResponseEntity.ok(rolService.findById(idRol));
     }
 
     @PostMapping
-    public ResponseEntity<Rol> createRol(@RequestBody Rol rol) {
-        Rol newRol = rolService.createRol(rol);
-        return new ResponseEntity<>(newRol, HttpStatus.CREATED); // Retorna 201 CREATED
+    public ResponseEntity<RolResponseDto> createRol(@Valid @RequestBody RolRequestDto requestDto) {
+        RolResponseDto newRol = rolService.createRol(requestDto);
+        return new ResponseEntity<>(newRol, HttpStatus.CREATED);
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<Rol> updateRol(@PathVariable("id") Long idRol, @RequestBody Rol rolDetails) {
-        Rol updatedRol = rolService.updateRol(idRol, rolDetails);
-        return ResponseEntity.ok(updatedRol); // Retorna 200 OK
+    public ResponseEntity<RolResponseDto> updateRol(@PathVariable("id") Long idRol,
+                                                    @Valid @RequestBody RolRequestDto requestDto) {
+        RolResponseDto updatedRol = rolService.updateRol(idRol, requestDto);
+        return ResponseEntity.ok(updatedRol);
     }
 
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteRol(@PathVariable("id") Long idRol) {
         rolService.deleteRol(idRol);
-        return ResponseEntity.noContent().build(); // Retorna 204 NO CONTENT (sin cuerpo)
+        return ResponseEntity.noContent().build();
     }
 }

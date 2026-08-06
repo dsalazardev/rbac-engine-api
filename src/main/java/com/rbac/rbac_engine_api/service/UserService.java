@@ -1,13 +1,18 @@
 package com.rbac.rbac_engine_api.service;
 
+import com.rbac.rbac_engine_api.dto.user.UserRequestDto;
+import com.rbac.rbac_engine_api.dto.user.UserResponseDto;
+import com.rbac.rbac_engine_api.exception.DuplicateResourceException;
+import com.rbac.rbac_engine_api.exception.ResourceNotFoundException;
 import com.rbac.rbac_engine_api.model.Rol;
 import com.rbac.rbac_engine_api.model.User;
 import com.rbac.rbac_engine_api.repository.RolRepository;
 import com.rbac.rbac_engine_api.repository.UserRepository;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.stream.Collectors;
 
 @Service
 public class UserService {
@@ -21,74 +26,82 @@ public class UserService {
     }
 
     @Transactional(readOnly = true)
-    public List<User> findAll() {
-        return userRepository.findAll();
+    public List<UserResponseDto> findAll() {
+        return userRepository.findAll()
+                .stream()
+                .map(UserResponseDto::fromEntity)
+                .collect(Collectors.toList());
     }
 
     @Transactional(readOnly = true)
-    public User findById(long idUser) {
-        return  userRepository.findById(idUser)
-                .orElseThrow(() -> new RuntimeException("User with id " + idUser + " not found"));
+    public UserResponseDto findById(Long idUser) {
+        User user = userRepository.findById(idUser)
+                .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado con el ID: " + idUser));
+        return UserResponseDto.fromEntity(user);
     }
 
     @Transactional(readOnly = true)
-    public User findByEmail(String email) {
-        return userRepository.findByEmail(email).
-                orElseThrow(()->new RuntimeException("User with email " + email + " not found"));
+    public UserResponseDto findByEmail(String email) {
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado con el correo: " + email));
+        return UserResponseDto.fromEntity(user);
     }
 
     @Transactional
-    public User createUser (User user, Long idRol){
+    public UserResponseDto createUser(UserRequestDto requestDto) {
+        String normalizedEmail = requestDto.getEmail().trim().toLowerCase();
 
-        if (userRepository.existsByEmail(user.getEmail())) {
-            throw new RuntimeException("El correo " + user.getEmail() + " ya se encuentra registrado.");
+        if (userRepository.existsByEmail(normalizedEmail)) {
+            throw new DuplicateResourceException("Ya existe un usuario con el correo: " + normalizedEmail);
         }
 
-        if (user.getIdNumber() != null && userRepository.existsByIdNumber(user.getIdNumber())) {
-            throw new RuntimeException("El documento " + user.getIdNumber() + " ya se encuentra registrado.");
-        }
+        Rol rol = rolRepository.findById(requestDto.getIdRol())
+                .orElseThrow(() -> new ResourceNotFoundException("Rol no encontrado con el ID: " + requestDto.getIdRol()));
 
-        Rol rol = rolRepository.findById(idRol)
-                .orElseThrow(() -> new RuntimeException("El Rol con ID " + idRol + " no existe."));
-
+        User user = requestDto.toEntity();
         user.setRol(rol);
 
-        return userRepository.save(user);
+        User savedUser = userRepository.save(user);
+        return UserResponseDto.fromEntity(savedUser);
     }
 
     @Transactional
-    public User updateUser(Long idUser, User userDetails, Long idRol) {
-        User existingUser = findById(idUser);
+    public UserResponseDto updateUser(Long idUser, UserRequestDto requestDto) {
+        User existingUser = userRepository.findById(idUser)
+                .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado con el ID: " + idUser));
 
-        if (!existingUser.getEmail().equals(userDetails.getEmail()) &&
-                userRepository.existsByEmail(userDetails.getEmail())) {
-            throw new RuntimeException("El correo " + userDetails.getEmail() + " ya está registrado por otro usuario.");
+        String normalizedEmail = requestDto.getEmail().trim().toLowerCase();
+
+        if (!existingUser.getEmail().equalsIgnoreCase(normalizedEmail) &&
+                userRepository.existsByEmail(normalizedEmail)) {
+            throw new DuplicateResourceException("El correo " + normalizedEmail + " ya está en uso.");
         }
 
-        existingUser.setFirstName(userDetails.getFirstName());
-        existingUser.setSecondName(userDetails.getSecondName());
-        existingUser.setFirstLastName(userDetails.getFirstLastName());
-        existingUser.setSecondLastName(userDetails.getSecondLastName());
-        existingUser.setEmail(userDetails.getEmail());
-        existingUser.setCellPhone(userDetails.getCellPhone());
-        existingUser.setAddress(userDetails.getAddress());
-        existingUser.setLandline(userDetails.getLandline());
-        existingUser.setIdType(userDetails.getIdType());
-        existingUser.setIdNumber(userDetails.getIdNumber());
+        existingUser.setFirstName(requestDto.getFirstName());
+        existingUser.setSecondName(requestDto.getSecondName());
+        existingUser.setFirstLastName(requestDto.getFirstLastName());
+        existingUser.setSecondLastName(requestDto.getSecondLastName());
+        existingUser.setEmail(normalizedEmail);
+        existingUser.setCellPhone(requestDto.getCellPhone());
+        existingUser.setAddress(requestDto.getAddress());
+        existingUser.setLandline(requestDto.getLandline());
+        existingUser.setIdType(requestDto.getIdType());
+        existingUser.setIdNumber(requestDto.getIdNumber());
 
-        if (idRol != null) {
-            Rol newRol = rolRepository.findById(idRol)
-                    .orElseThrow(() -> new RuntimeException("El Rol con ID " + idRol + " no existe."));
+        if (!existingUser.getRol().getIdRol().equals(requestDto.getIdRol())) {
+            Rol newRol = rolRepository.findById(requestDto.getIdRol())
+                    .orElseThrow(() -> new ResourceNotFoundException("Rol no encontrado con el ID: " + requestDto.getIdRol()));
             existingUser.setRol(newRol);
         }
 
-        return userRepository.save(existingUser);
+        User updatedUser = userRepository.save(existingUser);
+        return UserResponseDto.fromEntity(updatedUser);
     }
 
     @Transactional
     public void deleteUser(Long idUser) {
         if (!userRepository.existsById(idUser)) {
-            throw new RuntimeException("No se puede eliminar. El usuario con ID " + idUser + " no existe.");
+            throw new ResourceNotFoundException("No se puede eliminar. El usuario con ID " + idUser + " no existe.");
         }
         userRepository.deleteById(idUser);
     }
