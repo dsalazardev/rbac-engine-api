@@ -32,7 +32,7 @@ public class DataSeeder implements CommandLineRunner {
 
     @Override
     @Transactional
-    public void run(String... args) {
+    public void run(String[] args) {
         Rol adminRol = rolRepository.findByName("ADMIN")
                 .orElseGet(() -> rolRepository.save(new Rol("ADMIN", "Rol con acceso total al sistema")));
         Rol userRol = rolRepository.findByName("USER")
